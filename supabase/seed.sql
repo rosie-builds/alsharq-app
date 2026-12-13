@@ -143,13 +143,15 @@ on conflict (id) do update set
 
 insert into public.settings
   (id, restaurant_open, delivery_fee, min_order, delivery_minutes, phone,
-   address_ar, address_en, hours_ar, hours_en)
+   address_ar, address_en, hours_ar, hours_en, restaurant_lat, restaurant_lng)
 values
   ('main', true, 20, 80, 35, '+20 100 000 0000',
    'شارع الجمهورية، المحلة الكبرى', 'Gomhoria Street, Mahalla',
-   'يومياً ١٢ ظهراً — ٢ بعد منتصف الليل', 'Daily 12:00 — 02:00')
+   'يومياً ١٢ ظهراً — ٢ بعد منتصف الليل', 'Daily 12:00 — 02:00',
+   30.9706, 31.1669)
 on conflict (id) do update set
   restaurant_open = excluded.restaurant_open, delivery_fee = excluded.delivery_fee,
   min_order = excluded.min_order, delivery_minutes = excluded.delivery_minutes,
   phone = excluded.phone, address_ar = excluded.address_ar, address_en = excluded.address_en,
-  hours_ar = excluded.hours_ar, hours_en = excluded.hours_en;
+  hours_ar = excluded.hours_ar, hours_en = excluded.hours_en,
+  restaurant_lat = excluded.restaurant_lat, restaurant_lng = excluded.restaurant_lng;

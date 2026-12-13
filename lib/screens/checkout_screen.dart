@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
+import '../data/geocoding.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../state/app_scope.dart';
@@ -59,6 +60,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _ => context.t('cash'),
     };
     try {
+      // Coordinates for the tracker. Demo mode has its own fixed geography;
+      // otherwise we ask Nominatim once, and a failure just means no pin.
+      GeoPoint? destination;
+      if (!repo.isDemo) {
+        destination = await Geocoding.address(_address.text.trim());
+      }
       final Profile? profile = state.profile;
       if (profile != null && !profile.isGuest) {
         await state.saveProfile(profile.copyWith(
@@ -75,6 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         paymentMethod: paymentLabel,
         lines: state.cart,
         deliveryFee: state.settings.deliveryFee,
+        destination: destination,
       ));
       state.clearCart();
       if (!mounted) return;

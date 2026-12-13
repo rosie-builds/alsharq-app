@@ -7,6 +7,7 @@ import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../state/app_scope.dart';
+import '../widgets/delivery_map.dart';
 import '../widgets/route_map.dart';
 import '../widgets/status.dart';
 
@@ -42,6 +43,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final String currency = context.t('currency');
+    final RestaurantSettings settings = AppScope.of(context).settings;
     return Scaffold(
       appBar: AppBar(title: Text(context.t('order_details'))),
       body: ListView(
@@ -83,13 +85,26 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             title: context.t('map_title'),
             child: Column(
               children: <Widget>[
-                DeliveryRouteMap(
-                  progress: progressForStatusIndex(_order.status.flowIndex),
-                  restaurantLabel: context.t('map_restaurant'),
-                  addressLabel: context.t('map_you'),
-                  riderLabel: context.t('map_rider'),
-                  note: context.t('map_note'),
-                ),
+                if (settings.location != null)
+                  DeliveryMapCard(
+                    restaurant: settings.location!,
+                    destination: _order.destination ?? settings.location!,
+                    progress: progressForStatusIndex(_order.status.flowIndex),
+                    route: _order.route,
+                    restaurantLabel: context.t('map_restaurant'),
+                    addressLabel: context.t('map_you'),
+                    riderLabel: context.t('map_rider'),
+                    note: context.t('map_note'),
+                    offlineNote: context.t('map_offline'),
+                  )
+                else
+                  DeliveryRouteMap(
+                    progress: progressForStatusIndex(_order.status.flowIndex),
+                    restaurantLabel: context.t('map_restaurant'),
+                    addressLabel: context.t('map_you'),
+                    riderLabel: context.t('map_rider'),
+                    note: context.t('map_note'),
+                  ),
                 const SizedBox(height: Space.x3),
                 Row(
                   children: <Widget>[

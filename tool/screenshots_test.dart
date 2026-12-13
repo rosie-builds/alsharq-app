@@ -21,6 +21,8 @@ import 'package:alsharq_app/screens/profile_screen.dart';
 import 'package:alsharq_app/screens/splash_screen.dart';
 import 'package:alsharq_app/state/app_scope.dart';
 import 'package:alsharq_app/state/app_state.dart';
+import 'package:alsharq_app/widgets/delivery_map.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -134,6 +136,12 @@ void main() {
 
   setUpAll(() async {
     await _loadFonts();
+    // The test runner has no network, so the real OSM tiles for this area were
+    // pre-fetched to disk and are served from there. Same widget, same tiles.
+    DeliveryMapCard.debugTileProvider = FileTileProvider();
+    DeliveryMapCard.debugTileUrlTemplate = '/tmp/osm-tiles/{z}/{x}/{y}.png';
+    DeliveryMapCard.debugSkipPreflight = true;
+    DeliveryMapCard.debugInitialZoom = 15;
   });
 
   setUp(() async {
@@ -185,6 +193,10 @@ void main() {
     for (final int ms in pumpMs) {
       await tester.pump(Duration(milliseconds: ms));
     }
+    // Map tiles are decoded through real file I/O, which only advances inside
+    // runAsync; give it a moment, then paint the result.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await tester.pump(const Duration(milliseconds: 120));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('screenshots/$name.png'));
   }
 
@@ -306,6 +318,7 @@ void main() {
       deliveryFee: 20,
       total: 710,
       createdAt: DateTime.now().subtract(const Duration(minutes: 18)),
+      destination: const GeoPoint(30.9778, 31.1742),
       items: const <OrderItemLine>[
         OrderItemLine(nameAr: 'مشكل مشاوي الشرق', nameEn: 'Al-Sharq Mixed Grill', unitPrice: 420, quantity: 1),
         OrderItemLine(nameAr: 'كباب أضنة', nameEn: 'Adana Kebab', unitPrice: 270, quantity: 1),

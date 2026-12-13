@@ -171,6 +171,8 @@ class DemoRepository implements Repository {
       deliveryFee: draft.deliveryFee,
       total: draft.total,
       createdAt: now,
+      destination: draft.destination ?? _demoDestination,
+      route: draft.route,
       items: draft.lines
           .map((CartLine line) => OrderItemLine(
                 nameAr: line.nameAr,
@@ -223,6 +225,11 @@ class DemoRepository implements Repository {
   // ---------------------------------------------------------------- sample data
 
   static const String _img = 'assets/images/';
+
+  /// Demo geography: El Mahalla El Kubra, a few blocks between the grill and
+  /// the customer. Replaced by real coordinates in Supabase mode.
+  static const GeoPoint _restaurant = GeoPoint(30.9706, 31.1669);
+  static const GeoPoint _demoDestination = GeoPoint(30.9778, 31.1742);
 
   void _seed() {
     _categories.set(const <Category>[
@@ -487,6 +494,7 @@ class DemoRepository implements Repository {
       phone: '+20 100 000 0000',
       addressAr: 'شارع الجمهورية، المحلة الكبرى',
       addressEn: 'Gomhoria Street, Mahalla',
+      location: _restaurant,
     ));
   }
 }

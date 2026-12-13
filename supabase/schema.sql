@@ -75,6 +75,9 @@ create table if not exists public.settings (
   address_en        text not null default '',
   hours_ar          text not null default '',
   hours_en          text not null default '',
+  -- Where the kitchen is; the order tracker needs it to draw the route.
+  restaurant_lat    double precision,
+  restaurant_lng    double precision,
   updated_at        timestamptz not null default now()
 );
 
@@ -104,6 +107,11 @@ create table if not exists public.orders (
   total           numeric(10,2) not null default 0 check (total >= 0),
   -- Snapshot of the lines as they were ordered (what the app reads).
   items           jsonb not null default '[]'::jsonb,
+  -- Geocoded delivery point and, when a routing service supplied one, the
+  -- route as [[lat,lng], …].
+  delivery_lat    double precision,
+  delivery_lng    double precision,
+  route           jsonb,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
@@ -124,6 +132,13 @@ create table if not exists public.order_items (
 );
 
 create index if not exists order_items_order_idx on public.order_items (order_id);
+
+-- Existing projects: add the tracker columns without dropping data.
+alter table public.settings add column if not exists restaurant_lat double precision;
+alter table public.settings add column if not exists restaurant_lng double precision;
+alter table public.orders   add column if not exists delivery_lat double precision;
+alter table public.orders   add column if not exists delivery_lng double precision;
+alter table public.orders   add column if not exists route jsonb;
 
 -- ---------------------------------------------------------------- triggers
 drop trigger if exists profiles_updated_at on public.profiles;

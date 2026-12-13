@@ -78,6 +78,12 @@ class SupabaseRepository implements Repository {
             'delivery_fee': draft.deliveryFee,
             'total': draft.total,
             'items': draft.lines.map((CartLine l) => l.toJson()).toList(),
+            if (draft.destination != null) ...<String, dynamic>{
+              'delivery_lat': draft.destination!.lat,
+              'delivery_lng': draft.destination!.lng,
+            },
+            if (draft.route != null)
+              'route': draft.route!.map((GeoPoint p) => p.toJson()).toList(),
           })
           .select()
           .single();

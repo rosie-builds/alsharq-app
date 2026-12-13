@@ -81,8 +81,9 @@ lib/
   state/       AppState (locale, session, cart) + AppScope provider
   screens/     splash, auth, shell, home, menu, item sheet, cart, checkout,
                order success, orders, order detail, profile
-  widgets/     image, button, cards, status chip/timeline, route map, neon
-               backdrop, active-order strip, skeletons, empty state
+  widgets/     image, button, cards, status chip/timeline, delivery map (+
+               schematic fallback), neon backdrop, active-order strip,
+               skeletons, empty state
 supabase/      schema.sql (tables, RLS, storage, realtime) + seed.sql
 .github/workflows/android.yml   APK build + release on v* tags
 tool/screenshots_test.dart      renders the screens to tool/screenshots/
@@ -101,6 +102,33 @@ flutter build apk --release
 `flutter build apk --release` is currently **debug-signed** (Flutter's default), so
 it installs and runs but is not a Play Store upload. Add your own keystore in
 `android/app/build.gradle.kts` before publishing.
+
+### Building on a small machine (2 GB RAM, 1 CPU)
+
+`flutter build apk --release` dies here with "Gradle build daemon disappeared"
+because the kernel kills the daemon. What worked on a 2 GB box:
+
+```properties
+# android/gradle.properties
+org.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=384m -XX:ReservedCodeCacheSize=128m -XX:+UseSerialGC
+kotlin.daemon.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m
+org.gradle.daemon=false
+org.gradle.parallel=false
+org.gradle.workers.max=1
+android.enableR8.fullMode=false
+```
+
+```bash
+flutter build apk --release --no-shrink --target-platform android-arm64
+```
+
+Result: 24.0 MB arm64 APK, 88 s cold / 65 s warm, peak ~870 MB of 2 GB.
+`--no-shrink` skips R8 (the step that needs the most memory) — the APK is larger
+and not minified, but it is a normal release build signed with the debug key.
+The `jni` plugin (pulled in by path_provider) compiles native code, so CMake and
+Ninja must be present: `sdkmanager "cmake;3.22.1"` (GitHub's ubuntu-latest
+runners already have both). On a normal machine leave the defaults and drop
+`--no-shrink`.
 
 ### GitHub Actions
 
@@ -147,18 +175,40 @@ pulse, and everything stops when the platform asks for reduced motion
   placeholder (`+20 100 000 0000`) — replace it with the real one.
 - No push notifications for order status yet; status updates arrive through the
   Supabase realtime stream while the app is open.
+- The route line is straight (no routing service), and the public OSM tile
+  server is not meant for production traffic — see the map section.
 - The demo kitchen advances order statuses on a timer (12s / 28s / 70s / 140s) so
   the tracker can be seen working; Supabase mode uses the real `status` column.
+
+## الخريطة / The delivery map
+
+The order tracker uses **flutter_map with OpenStreetMap raster tiles** — no key,
+no account. It draws the restaurant and delivery pins, the route, a rider that
+advances with the order status, and the required
+«© OpenStreetMap contributors» attribution. Tiles are requested with the app's
+package name as the user agent (`userAgentPackageName: 'com.alsharq.app'`), as
+the OSM tile policy requires.
+
+If tiles cannot be fetched (offline, blocked network, tile server down) the card
+falls back to the in-app schematic route and says so, instead of showing an
+empty grid. A single pre-flight tile request decides this in ~3.5s.
+
+**What the route line is drawn from:** a straight path between the two
+coordinates. There is no routing service in this build — OSRM/Valhalla would
+give real street geometry. The model already carries it: `orders.route` (jsonb,
+`[[lat,lng], …]`) and `Order.route` are read when present, so a routing call or
+the courier app can fill it in without touching the widget.
+
+Coordinates: the restaurant point comes from `settings.restaurant_lat/lng`. The
+customer point is geocoded from the typed address with Nominatim (OSM) at
+checkout — one request per order, best effort; if it fails the order still goes
+through and the tracker shows the schematic.
+
+**Licensing note:** OSM data is ODbL, the tiles are CC BY-SA 3.0. Fine for this
+use with attribution, but if the app ever ships at real volume, switch to a
+commercial tile provider or self-host tiles — the public tile server is not
+meant for production traffic.
 
 ## المصادر / Credits
 
 Photography and fonts are openly licensed; see [docs/CREDITS.md](docs/CREDITS.md).
-
-## صور / Screenshots
-
-All thirteen screens live in `tool/screenshots/`.
-
-| الرئيسية | القائمة | تتبع الطلب | خريطة الطلب |
-| --- | --- | --- | --- |
-| ![الرئيسية](tool/screenshots/01-home.png) | ![القائمة](tool/screenshots/03-menu.png) | ![تتبع الطلب](tool/screenshots/07-orders-tracking.png) | ![خريطة الطلب](tool/screenshots/08-order-map.png) |
-

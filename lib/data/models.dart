@@ -3,6 +3,27 @@ library;
 
 String _pick(bool arabic, String ar, String en) => arabic ? ar : en;
 
+/// A latitude/longitude pair, kept in the data layer so models stay independent
+/// of the map package.
+class GeoPoint {
+  const GeoPoint(this.lat, this.lng);
+
+  final double lat;
+  final double lng;
+
+  static GeoPoint? fromRow(Object? lat, Object? lng) {
+    final double? a = double.tryParse('${lat ?? ''}');
+    final double? b = double.tryParse('${lng ?? ''}');
+    if (a == null || b == null) return null;
+    return GeoPoint(a, b);
+  }
+
+  List<double> toJson() => <double>[lat, lng];
+
+  @override
+  String toString() => 'GeoPoint($lat, $lng)';
+}
+
 class Category {
   const Category({
     required this.id,
@@ -134,6 +155,7 @@ class RestaurantSettings {
     this.addressEn = '',
     this.hoursAr = 'يومياً ١٢ ظهراً — ٢ بعد منتصف الليل',
     this.hoursEn = 'Daily 12:00 — 02:00',
+    this.location,
   });
 
   final bool isOpen;
@@ -145,6 +167,9 @@ class RestaurantSettings {
   final String addressEn;
   final String hoursAr;
   final String hoursEn;
+
+  /// Where the kitchen is; the tracker needs it to draw the route.
+  final GeoPoint? location;
 
   String address(bool arabic) => _pick(arabic, addressAr, addressEn);
   String hours(bool arabic) => _pick(arabic, hoursAr, hoursEn);
@@ -159,6 +184,7 @@ class RestaurantSettings {
         addressEn: (m['address_en'] ?? '') as String,
         hoursAr: (m['hours_ar'] ?? '') as String,
         hoursEn: (m['hours_en'] ?? '') as String,
+        location: GeoPoint.fromRow(m['restaurant_lat'], m['restaurant_lng']),
       );
 }
 
@@ -294,6 +320,8 @@ class Order {
     required this.createdAt,
     this.items = const <OrderItemLine>[],
     this.notes,
+    this.destination,
+    this.route,
   });
 
   final String id;
@@ -308,6 +336,12 @@ class Order {
   final DateTime createdAt;
   final List<OrderItemLine> items;
   final String? notes;
+
+  /// Geocoded delivery address, when we have one.
+  final GeoPoint? destination;
+
+  /// Real route geometry when a routing service supplied it.
+  final List<GeoPoint>? route;
 
   int get itemCount => items.fold<int>(0, (int sum, OrderItemLine line) => sum + line.quantity);
 
@@ -337,7 +371,24 @@ class Order {
       total: (m['total'] as num?)?.toDouble() ?? 0,
       createdAt: DateTime.tryParse((m['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
       items: lines,
+      destination: GeoPoint.fromRow(m['delivery_lat'], m['delivery_lng']),
+      route: _routeFrom(m['route']),
     );
+  }
+
+  static List<GeoPoint>? _routeFrom(Object? raw) {
+    if (raw is! List || raw.isEmpty) return null;
+    final List<GeoPoint> points = <GeoPoint>[];
+    for (final Object? entry in raw) {
+      if (entry is Map) {
+        final GeoPoint? p = GeoPoint.fromRow(entry['lat'], entry['lng']);
+        if (p != null) points.add(p);
+      } else if (entry is List && entry.length >= 2) {
+        final GeoPoint? p = GeoPoint.fromRow(entry[0], entry[1]);
+        if (p != null) points.add(p);
+      }
+    }
+    return points.length >= 2 ? points : null;
   }
 
   Order copyWith({OrderStatus? status}) => Order(
@@ -353,6 +404,8 @@ class Order {
         createdAt: createdAt,
         items: items,
         notes: notes,
+        destination: destination,
+        route: route,
       );
 }
 
@@ -412,6 +465,8 @@ class OrderDraft {
     required this.lines,
     required this.deliveryFee,
     this.notes,
+    this.destination,
+    this.route,
   });
 
   final String customerName;
@@ -421,6 +476,10 @@ class OrderDraft {
   final List<CartLine> lines;
   final double deliveryFee;
   final String? notes;
+
+  /// Where it is going, if the address could be geocoded.
+  final GeoPoint? destination;
+  final List<GeoPoint>? route;
 
   double get subtotal => lines.fold<double>(0, (double sum, CartLine line) => sum + line.lineTotal);
   double get total => subtotal + deliveryFee;
